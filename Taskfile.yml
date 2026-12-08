@@ -1,0 +1,6 @@
+version: "3"
+tasks:
+  default: cargo run {{.CLI_ARGS}}
+  test: cargo test --release && task count-tests
+  count-tests: ./script/count-tests.sh
+  package: cargo tauri build --config '{"bundle":{"active":true}}'
