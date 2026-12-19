@@ -24,5 +24,8 @@ jobs:
       - name: Install Task
         run: brew install go-task
 
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+
       - name: Test
         run: task test

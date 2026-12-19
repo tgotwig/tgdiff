@@ -9,8 +9,10 @@ const addTabButton = document.getElementById('add-tab');
 const wrapToggle = document.getElementById('wrap');
 
 const PROMPT = 'Paste text into both boxes to compare.';
-const tabs = [{ name: 'Tab 1', left: '', right: '' }];
-let activeTab = 0;
+const STORAGE_KEY = 'tgdiff.tabs';
+const restored = loadTabs();
+const tabs = restored.tabs;
+let activeTab = restored.activeTab;
 let draggedTab = null;
 let previewIndex = null;
 let draggedElement = null;
@@ -23,6 +25,53 @@ let suppressClick = false;
 function saveActiveTab() {
   tabs[activeTab].left = leftInput.value;
   tabs[activeTab].right = rightInput.value;
+  saveTabs();
+}
+
+/** Loads a valid saved tab session, or returns an empty first tab. */
+function loadTabs() {
+  const fallback = { tabs: [{ name: 'Tab 1', left: '', right: '' }], activeTab: 0 };
+  let saved;
+  try {
+    saved = localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    console.warn('Could not load saved tgdiff tabs.', error);
+    return fallback;
+  }
+  if (!saved) return fallback;
+  let session;
+  try {
+    session = JSON.parse(saved);
+  } catch (error) {
+    console.warn('Ignoring invalid saved tgdiff tabs.', error);
+    return fallback;
+  }
+  const validTabs = Array.isArray(session?.tabs)
+    && session.tabs.length > 0
+    && session.tabs.every((tab) => (
+      typeof tab?.name === 'string'
+      && typeof tab?.left === 'string'
+      && typeof tab?.right === 'string'
+    ));
+  if (!validTabs) {
+    console.warn('Ignoring saved tgdiff tabs with an invalid shape.');
+    return fallback;
+  }
+  const activeTab = Number.isInteger(session.activeTab)
+    && session.activeTab >= 0
+    && session.activeTab < session.tabs.length
+    ? session.activeTab
+    : 0;
+  return { tabs: session.tabs, activeTab };
+}
+
+/** Saves tab names, text, order, and active position to the local WebView profile. */
+function saveTabs() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ tabs, activeTab }));
+  } catch (error) {
+    console.error('Could not save tgdiff tabs.', error);
+  }
 }
 
 /** Renders the tab strip; double-clicking a name starts renaming it. */
@@ -96,6 +145,7 @@ function dropTab() {
   const [moved] = tabs.splice(draggedTab, 1);
   tabs.splice(previewIndex, 0, moved);
   activeTab = tabs.indexOf(active);
+  saveTabs();
   finishTabDrag();
   renderTabs();
 }
@@ -153,6 +203,7 @@ function switchTab(index) {
   if (index === activeTab) return;
   saveActiveTab();
   activeTab = index;
+  saveTabs();
   leftInput.value = tabs[index].left;
   rightInput.value = tabs[index].right;
   renderTabs();
@@ -178,6 +229,7 @@ function startRename(index, label) {
     done = true;
     const name = input.value.trim();
     if (save && name) tabs[index].name = name;
+    if (save && name) saveTabs();
     renderTabs();
   };
   input.addEventListener('keydown', (event) => {
@@ -257,4 +309,7 @@ rightInput.addEventListener('input', compare);
 addTabButton.addEventListener('click', addTab);
 wrapToggle.addEventListener('change', applyWrap);
 applyWrap();
+leftInput.value = tabs[activeTab].left;
+rightInput.value = tabs[activeTab].right;
 renderTabs();
+compare();
