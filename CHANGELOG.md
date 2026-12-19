@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Drag and drop** tabs to reorder comparisons.
 - Remember window **position** and **size** between launches.
 
 ## [0.0.0] - 2026-12-19

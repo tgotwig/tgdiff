@@ -30,16 +30,34 @@ header {
 }
 
 .tab {
+  position: relative;
   padding: 3px 10px;
   border: 1px solid #8884;
   border-radius: 4px 4px 0 0;
-  cursor: pointer;
+  cursor: grab;
   user-select: none;
+  touch-action: none;
+  transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
 }
 
 .tab.active {
   background: #2196f333;
   border-color: #2196f3;
+}
+
+.tab.dragging {
+  cursor: grabbing;
+  opacity: 0.5;
+  z-index: 1;
+  transition: opacity 140ms ease;
+}
+
+.tab.drop-before {
+  box-shadow: -2px 0 0 #2196f3;
+}
+
+.tab.drop-after {
+  box-shadow: 2px 0 0 #2196f3;
 }
 
 .tab-rename {

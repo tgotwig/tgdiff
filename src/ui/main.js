@@ -11,6 +11,13 @@ const wrapToggle = document.getElementById('wrap');
 const PROMPT = 'Paste text into both boxes to compare.';
 const tabs = [{ name: 'Tab 1', left: '', right: '' }];
 let activeTab = 0;
+let draggedTab = null;
+let previewIndex = null;
+let draggedElement = null;
+let dragStartX = 0;
+let draggedOffset = 0;
+let dragRects = [];
+let suppressClick = false;
 
 /** Copies the visible texts into the active tab so they survive a tab switch. */
 function saveActiveTab() {
@@ -23,15 +30,122 @@ function renderTabs() {
   tabList.replaceChildren(...tabs.map((tab, index) => {
     const el = document.createElement('div');
     el.className = index === activeTab ? 'tab active' : 'tab';
+    el.dataset.index = index;
     const label = document.createElement('span');
     label.className = 'tab-name';
     label.textContent = tab.name;
     label.title = 'Double-click to rename';
     label.addEventListener('dblclick', () => startRename(index, label));
-    el.addEventListener('click', () => switchTab(index));
+    el.addEventListener('click', () => {
+      if (!suppressClick) switchTab(index);
+    });
+    el.addEventListener('pointerdown', (event) => startTabDrag(event, index));
     el.append(label);
     return el;
   }));
+}
+
+/** Starts dragging a tab and stores its position as the drag source. */
+function startTabDrag(event, index) {
+  if (event.button !== 0) return;
+  draggedTab = index;
+  draggedElement = event.currentTarget;
+  previewIndex = index;
+  dragStartX = event.clientX;
+  draggedOffset = 0;
+  dragRects = Array.from(tabList.children, (tab) => tab.getBoundingClientRect());
+  suppressClick = false;
+  draggedElement.setPointerCapture(event.pointerId);
+  window.addEventListener('pointermove', moveTabDrag);
+  window.addEventListener('pointerup', dropTab, { once: true });
+  window.addEventListener('pointercancel', cancelTabDrag, { once: true });
+}
+
+/** Slides the dragged tab and makes room at the pointer's destination. */
+function moveTabDrag(event) {
+  if (draggedTab === null) return;
+  draggedOffset = event.clientX - dragStartX;
+  if (Math.abs(draggedOffset) < 5 && !draggedElement.classList.contains('dragging')) return;
+  event.preventDefault();
+  suppressClick = true;
+  draggedElement.classList.add('dragging');
+  const tabs = Array.from(tabList.children);
+  let destination = tabs.length;
+  for (const [index, rect] of dragRects.entries()) {
+    if (event.clientX < rect.left + rect.width / 2) {
+      destination = index;
+      break;
+    }
+  }
+  if (draggedTab < destination) destination -= 1;
+  if (destination !== previewIndex) clearDropPreview();
+  previewIndex = destination;
+  previewTabPositions();
+}
+
+/** Moves the dragged tab to the requested side of the target tab. */
+function dropTab() {
+  if (draggedTab === null) return;
+  const changed = draggedTab !== previewIndex;
+  if (!changed) {
+    finishTabDrag();
+    return;
+  }
+  saveActiveTab();
+  const active = tabs[activeTab];
+  const [moved] = tabs.splice(draggedTab, 1);
+  tabs.splice(previewIndex, 0, moved);
+  activeTab = tabs.indexOf(active);
+  finishTabDrag();
+  renderTabs();
+}
+
+/** Slides neighboring tabs aside to reveal the dragged tab's proposed position. */
+function previewTabPositions() {
+  const elements = Array.from(tabList.children);
+  const gap = Number.parseFloat(getComputedStyle(tabList).gap) || 0;
+  const width = draggedElement.offsetWidth + gap;
+  draggedElement.style.transform = `translateX(${draggedOffset}px)`;
+  for (const [index, tab] of elements.entries()) {
+    if (index === draggedTab) continue;
+    const shift = draggedTab < previewIndex
+      ? (index > draggedTab && index <= previewIndex ? -width : 0)
+      : (index >= previewIndex && index < draggedTab ? width : 0);
+    tab.style.transform = shift ? `translateX(${shift}px)` : '';
+  }
+}
+
+/** Clears drag styling and ignores the click that may follow a drag. */
+function finishTabDrag() {
+  const wasDragging = draggedElement?.classList.contains('dragging') ?? false;
+  draggedElement?.classList.remove('dragging');
+  draggedTab = null;
+  previewIndex = null;
+  draggedElement = null;
+  dragRects = [];
+  clearDropPreview();
+  window.removeEventListener('pointermove', moveTabDrag);
+  window.removeEventListener('pointerup', dropTab);
+  window.removeEventListener('pointercancel', cancelTabDrag);
+  suppressClick = wasDragging;
+  if (suppressClick) {
+    setTimeout(() => {
+      suppressClick = false;
+    }, 0);
+  }
+}
+
+/** Removes insertion styling and animated offsets from all tabs. */
+function clearDropPreview() {
+  for (const tab of tabList.children) {
+    tab.classList.remove('drop-before', 'drop-after');
+    tab.style.transform = '';
+  }
+}
+
+/** Cancels a pointer drag without changing tab order. */
+function cancelTabDrag() {
+  finishTabDrag();
 }
 
 /** Makes a different tab active, restoring its texts and comparing them. */
