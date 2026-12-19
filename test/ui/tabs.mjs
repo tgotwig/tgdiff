@@ -59,6 +59,7 @@ class Element {
       button: 0,
       pointerId: 1,
       preventDefault() {},
+      stopPropagation() {},
       ...values,
     };
     for (const listener of this.listeners.get(name) ?? []) listener(event);
@@ -84,6 +85,14 @@ class Element {
 
   getBoundingClientRect() {
     return { left: this.left, width: this.offsetWidth };
+  }
+
+  closest(selector) {
+    if (this.tagName === 'INPUT' && selector.includes('input')) return this;
+    if (this.className.split(' ').includes('tab-close') && selector.includes('.tab-close')) {
+      return this;
+    }
+    return null;
   }
 }
 
@@ -236,6 +245,61 @@ test('cancel a tab rename without changing its saved name', () => {
 
   const restored = app(storage);
   assert.equal(restored.ids['tab-list'].children[0].children[0].textContent, 'Tab 1');
+});
+
+test('close an inactive tab without changing the active tab', () => {
+  const storage = memoryStorage();
+  const instance = app(storage);
+  instance.ids['add-tab'].dispatch('click');
+  instance.ids['left-text'].value = 'second left';
+  instance.ids['left-text'].dispatch('input');
+
+  instance.ids['tab-list'].children[0].children[1].dispatch('click');
+
+  const restored = app(storage);
+  assert.deepEqual(
+    restored.ids['tab-list'].children.map((tab) => tab.children[0].textContent),
+    ['Tab 2'],
+  );
+  assert.equal(restored.ids['left-text'].value, 'second left');
+  assert.equal(restored.ids['tab-list'].children[0].className, 'tab active');
+});
+
+test('close the active tab and select an adjacent tab', () => {
+  const storage = memoryStorage();
+  const instance = app(storage);
+  instance.ids['add-tab'].dispatch('click');
+  instance.ids['add-tab'].dispatch('click');
+  instance.ids['tab-list'].children[1].dispatch('click');
+  instance.ids['left-text'].value = 'middle left';
+  instance.ids['left-text'].dispatch('input');
+
+  instance.ids['tab-list'].children[1].children[1].dispatch('click');
+
+  const restored = app(storage);
+  assert.deepEqual(
+    restored.ids['tab-list'].children.map((tab) => tab.children[0].textContent),
+    ['Tab 1', 'Tab 3'],
+  );
+  assert.equal(restored.ids['tab-list'].children[1].className, 'tab active');
+  assert.equal(restored.ids['left-text'].value, '');
+});
+
+test('create a default tab after closing the final tab', () => {
+  const storage = memoryStorage();
+  const instance = app(storage);
+  instance.ids['left-text'].value = 'temporary';
+  instance.ids['left-text'].dispatch('input');
+
+  instance.ids['tab-list'].children[0].children[1].dispatch('click');
+
+  const restored = app(storage);
+  assert.deepEqual(
+    restored.ids['tab-list'].children.map((tab) => tab.children[0].textContent),
+    ['Tab 1'],
+  );
+  assert.equal(restored.ids['left-text'].value, '');
+  assert.equal(restored.ids['right-text'].value, '');
 });
 
 test('ignore invalid saved tab data', () => {

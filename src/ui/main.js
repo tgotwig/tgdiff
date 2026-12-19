@@ -86,18 +86,28 @@ function renderTabs() {
     label.textContent = tab.name;
     label.title = 'Double-click to rename';
     label.addEventListener('dblclick', () => startRename(index, label));
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'tab-close';
+    close.textContent = '×';
+    close.title = `Close ${tab.name}`;
+    close.addEventListener('pointerdown', (event) => event.stopPropagation());
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeTab(index);
+    });
     el.addEventListener('click', () => {
       if (!suppressClick) switchTab(index);
     });
     el.addEventListener('pointerdown', (event) => startTabDrag(event, index));
-    el.append(label);
+    el.append(label, close);
     return el;
   }));
 }
 
 /** Starts dragging a tab and stores its position as the drag source. */
 function startTabDrag(event, index) {
-  if (event.button !== 0 || event.target?.tagName === 'INPUT') return;
+  if (event.button !== 0 || event.target?.closest('.tab-close, input')) return;
   draggedTab = index;
   draggedElement = event.currentTarget;
   dragPointerId = event.pointerId;
@@ -220,6 +230,25 @@ function addTab() {
   saveActiveTab();
   tabs.push({ name: `Tab ${tabs.length + 1}`, left: '', right: '' });
   switchTab(tabs.length - 1);
+}
+
+/** Closes a tab and creates a fresh default tab when no tabs remain. */
+function closeTab(index) {
+  saveActiveTab();
+  const closedActiveTab = index === activeTab;
+  tabs.splice(index, 1);
+  if (index < activeTab) activeTab -= 1;
+  if (!tabs.length) {
+    tabs.push({ name: 'Tab 1', left: '', right: '' });
+    activeTab = 0;
+  } else if (closedActiveTab) {
+    activeTab = Math.min(index, tabs.length - 1);
+  }
+  leftInput.value = tabs[activeTab].left;
+  rightInput.value = tabs[activeTab].right;
+  saveTabs();
+  renderTabs();
+  compare();
 }
 
 /** Replaces a tab name label with a text field; Enter or blur saves, Escape cancels. */
