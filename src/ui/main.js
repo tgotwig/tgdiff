@@ -19,6 +19,7 @@ let draggedElement = null;
 let dragStartX = 0;
 let draggedOffset = 0;
 let dragRects = [];
+let dragPointerId = null;
 let suppressClick = false;
 
 /** Copies the visible texts into the active tab so they survive a tab switch. */
@@ -96,15 +97,15 @@ function renderTabs() {
 
 /** Starts dragging a tab and stores its position as the drag source. */
 function startTabDrag(event, index) {
-  if (event.button !== 0) return;
+  if (event.button !== 0 || event.target?.tagName === 'INPUT') return;
   draggedTab = index;
   draggedElement = event.currentTarget;
+  dragPointerId = event.pointerId;
   previewIndex = index;
   dragStartX = event.clientX;
   draggedOffset = 0;
   dragRects = Array.from(tabList.children, (tab) => tab.getBoundingClientRect());
   suppressClick = false;
-  draggedElement.setPointerCapture(event.pointerId);
   window.addEventListener('pointermove', moveTabDrag);
   window.addEventListener('pointerup', dropTab, { once: true });
   window.addEventListener('pointercancel', cancelTabDrag, { once: true });
@@ -116,6 +117,9 @@ function moveTabDrag(event) {
   draggedOffset = event.clientX - dragStartX;
   if (Math.abs(draggedOffset) < 5 && !draggedElement.classList.contains('dragging')) return;
   event.preventDefault();
+  if (!draggedElement.classList.contains('dragging')) {
+    draggedElement.setPointerCapture(dragPointerId);
+  }
   suppressClick = true;
   draggedElement.classList.add('dragging');
   const tabs = Array.from(tabList.children);
@@ -172,6 +176,7 @@ function finishTabDrag() {
   draggedTab = null;
   previewIndex = null;
   draggedElement = null;
+  dragPointerId = null;
   dragRects = [];
   clearDropPreview();
   window.removeEventListener('pointermove', moveTabDrag);

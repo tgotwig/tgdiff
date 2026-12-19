@@ -42,6 +42,10 @@ class Element {
   offsetWidth = 100;
   left = 0;
 
+  constructor(tagName = 'DIV') {
+    this.tagName = tagName.toUpperCase();
+  }
+
   addEventListener(name, listener) {
     const listeners = this.listeners.get(name) ?? [];
     listeners.push(listener);
@@ -51,6 +55,7 @@ class Element {
   dispatch(name, values = {}) {
     const event = {
       currentTarget: this,
+      target: this,
       button: 0,
       pointerId: 1,
       preventDefault() {},
@@ -67,8 +72,13 @@ class Element {
     this.children.push(...children);
   }
 
-  replaceWith() {}
-  setPointerCapture() {}
+  replaceWith(replacement) {
+    this.replacement = replacement;
+  }
+
+  setPointerCapture() {
+    this.pointerCaptureCount = (this.pointerCaptureCount ?? 0) + 1;
+  }
   focus() {}
   select() {}
 
@@ -113,7 +123,7 @@ function app(storage, warnings = []) {
   };
   const document = {
     body: new Element(),
-    createElement: () => new Element(),
+    createElement: (tagName) => new Element(tagName),
     getElementById: (id) => ids[id],
   };
   const console = {
@@ -192,6 +202,40 @@ test('persist reordered tabs and their active content', () => {
   assert.equal(restored.ids['tab-list'].children[0].className, 'tab active');
   assert.equal(restored.ids['left-text'].value, 'second left');
   assert.equal(restored.ids['right-text'].value, 'second right');
+});
+
+test('rename a tab by double click and restore the new name', () => {
+  const storage = memoryStorage();
+  const instance = app(storage);
+  const tab = instance.ids['tab-list'].children[0];
+  const label = tab.children[0];
+
+  tab.dispatch('pointerdown', { clientX: 20, target: label });
+  instance.window.dispatch('pointerup', {});
+  label.dispatch('dblclick');
+
+  const input = label.replacement;
+  assert.equal(input.tagName, 'INPUT');
+  assert.equal(tab.pointerCaptureCount, undefined);
+  input.value = 'Comparison';
+  input.dispatch('keydown', { key: 'Enter' });
+
+  const restored = app(storage);
+  assert.equal(restored.ids['tab-list'].children[0].children[0].textContent, 'Comparison');
+});
+
+test('cancel a tab rename without changing its saved name', () => {
+  const storage = memoryStorage();
+  const instance = app(storage);
+  const label = instance.ids['tab-list'].children[0].children[0];
+
+  label.dispatch('dblclick');
+  const input = label.replacement;
+  input.value = 'Cancelled';
+  input.dispatch('keydown', { key: 'Escape' });
+
+  const restored = app(storage);
+  assert.equal(restored.ids['tab-list'].children[0].children[0].textContent, 'Tab 1');
 });
 
 test('ignore invalid saved tab data', () => {
