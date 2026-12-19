@@ -1,0 +1,3 @@
+[submodule "homebrew-tgdiff"]
+	path = homebrew-tgdiff
+	url = git@github.com:tgotwig/homebrew-tgdiff.git
