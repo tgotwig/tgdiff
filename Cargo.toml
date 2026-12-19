@@ -9,6 +9,7 @@ description = "Original file and folder comparison tool (Tauri desktop app)"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", features = [] }
+tauri-plugin-window-state = "=2.4.0"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
