@@ -29,6 +29,10 @@ header {
   flex-wrap: wrap;
 }
 
+#add-tab {
+  cursor: pointer;
+}
+
 .tab {
   position: relative;
   padding: 3px 10px;

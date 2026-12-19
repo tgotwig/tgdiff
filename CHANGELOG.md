@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Drag and drop** tabs to reorder comparisons.
 - Remember window **position** and **size** between launches.
 
+### Changed
+
+- Show a **pointer cursor** on the add-tab button.
+
 ## [0.0.0] - 2026-12-19
 
 ### Added
